@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arduino Kinetic Truck — live mix</title>
+  <style>
+    :root { color-scheme: dark; --bg:#121416; --panel:#1c1f24; --ink:#e8eef4; --muted:#9aa8b8; --accent:#e88830; --ok:#50b478; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:16px 20px; border-bottom:3px solid var(--accent); display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:20px; letter-spacing:.04em; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+    a { color:var(--accent); }
+    main { display:grid; grid-template-columns: 1fr 280px; gap:0; min-height: calc(100vh - 72px); }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    canvas { width:100%; height:100%; display:block; background:#5a4634; cursor:crosshair; max-height:70vh; }
+    aside { padding:16px; background:var(--panel); border-left:1px solid #2a3038; }
+    label { display:block; font-size:12px; color:var(--muted); margin-top:12px; }
+    .bar { height:10px; background:#2a3038; margin-top:6px; }
+    .bar > span { display:block; height:100%; background:var(--ok); width:0%; }
+    .bar.neg > span { background:#c44848; }
+    kbd { font: 12px ui-monospace, monospace; background:#2a3038; padding:1px 5px; }
+    button { margin-top:16px; background:var(--accent); color:#111; border:0; padding:8px 12px; font-weight:700; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ARDUINO KINETIC TRUCK</h1>
+      <p>Same tank mix as <code>truck_rx.ino</code>: left = throttle + steer, right = throttle − steer. Drag on the yard = glove tilt. Hold <kbd>E</kbd> for E-STOP.</p>
+    </div>
+    <p><a href="https://github.com/btstevens1984az/arduino-kinetic-truck">github.com/btstevens1984az/arduino-kinetic-truck</a></p>
+  </header>
+  <main>
+    <canvas id="yard" width="960" height="540" aria-label="Dirt yard with 4WD monster truck"></canvas>
+    <aside>
+      <p>Glove pitch / roll mapped to ±35° like the MPU-6050 sketch. 5 lb brick on the deck. 200 ms failsafe if you leave the canvas.</p>
+      <label>Throttle (pitch)</label>
+      <div class="bar" id="thBar"><span></span></div>
+      <label>Steer (roll)</label>
+      <div class="bar" id="stBar"><span></span></div>
+      <label>Left PWM</label>
+      <div class="bar" id="lBar"><span></span></div>
+      <label>Right PWM</label>
+      <div class="bar" id="rBar"><span></span></div>
+      <p id="status" style="margin-top:16px;font-size:13px;color:var(--muted)">Move the pointer.</p>
+      <button type="button" id="estop">E-STOP</button>
+    </aside>
+  </main>
+  <script>
+    const canvas = document.getElementById("yard");
+    const ctx = canvas.getContext("2d");
+    const truck = { x: 180, y: 320, h: 0, v: 0, payload: true };
+    let throttle = 0, steer = 0, left = 0, right = 0;
+    let estop = false, hovering = false, lastPtr = performance.now();
+
+    function mix(t, s) {
+      let L = t + s, R = t - s;
+      const peak = Math.max(Math.abs(L), Math.abs(R), 1);
+      if (peak > 1) { L /= peak; R /= peak; }
+      return [L, R];
+    }
+
+    function setBar(id, value) {
+      const el = document.getElementById(id);
+      el.classList.toggle("neg", value < 0);
+      el.firstElementChild.style.width = Math.min(100, Math.abs(value) * 100) + "%";
+    }
+
+    function pointerToStick(ev) {
+      const r = canvas.getBoundingClientRect();
+      const nx = (ev.clientX - r.left) / r.width;
+      const ny = (ev.clientY - r.top) / r.height;
+      steer = Math.max(-1, Math.min(1, (nx - 0.5) * 2));
+      throttle = Math.max(-1, Math.min(1, (0.5 - ny) * 2));
+      hovering = true;
+      lastPtr = performance.now();
+    }
+
+    canvas.addEventListener("pointermove", pointerToStick);
+    canvas.addEventListener("pointerdown", pointerToStick);
+    canvas.addEventListener("pointerleave", () => { hovering = false; });
+    window.addEventListener("keydown", (e) => { if (e.key === "e" || e.key === "E") estop = true; });
+    window.addEventListener("keyup", (e) => { if (e.key === "e" || e.key === "E") estop = false; });
+    document.getElementById("estop").onclick = () => { estop = !estop; };
+
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const failsafe = !hovering && (now - lastPtr > 200);
+      if (estop || failsafe) { throttle = 0; steer = 0; }
+      [left, right] = mix(throttle, steer);
+      const acc = (left + right) * 140;
+      const yaw = (right - left) * 2.4;
+      truck.v += (acc - truck.v * 3.2) * dt;
+      truck.h += yaw * dt;
+      truck.x += Math.cos(truck.h) * truck.v * dt;
+      truck.y += Math.sin(truck.h) * truck.v * dt;
+      truck.x = Math.max(50, Math.min(canvas.width - 50, truck.x));
+      truck.y = Math.max(50, Math.min(canvas.height - 50, truck.y));
+
+      draw();
+      setBar("thBar", throttle); setBar("stBar", steer);
+      setBar("lBar", left); setBar("rBar", right);
+      document.getElementById("status").textContent = estop ? "E-STOP open — PWM 0"
+        : failsafe ? "failsafe 200 ms — PWM 0"
+        : "radio ACK · 50 Hz packets";
+      requestAnimationFrame(tick);
+    }
+
+    function draw() {
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = "#6b5340";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#4a3a2c";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 18; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 60, 0); ctx.lineTo(i * 60 - 80, h); ctx.stroke();
+      }
+      ctx.fillStyle = "#c8b49a";
+      ctx.fillRect(620, 70, 220, 28);
+      ctx.fillStyle = "#2a3038";
+      ctx.font = "12px ui-sans-serif";
+      ctx.fillText("5 lb CAL PLATE", 680, 90);
+
+      ctx.save();
+      ctx.translate(truck.x, truck.y);
+      ctx.rotate(truck.h);
+      ctx.fillStyle = "#1e2024";
+      ctx.fillRect(-36, -22, 78, 44);
+      ctx.strokeStyle = "#e88830";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-36, -22, 78, 44);
+      ctx.fillStyle = "#4a4e54";
+      ctx.fillRect(6, -16, 30, 32);
+      ctx.fillStyle = "#111";
+      [[-20, -24], [-20, 16], [20, -24], [20, 16]].forEach(([wx, wy]) => {
+        ctx.beginPath(); ctx.arc(wx, wy + 4, 9, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = "#d8d0c4";
+      ctx.fillRect(8, -10, 18, 20);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

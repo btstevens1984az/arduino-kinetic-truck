@@ -1,0 +1,35 @@
+Arduino Kinetic Truck — glove / truck pin map (v1.0.0)
+======================================================
+
+GLOVE  Arduino Nano
+  A4  MPU-6050 SDA
+  A5  MPU-6050 SCL
+  D9  nRF24 CE
+  D10 nRF24 CSN
+  D11 nRF24 MOSI
+  D12 nRF24 MISO
+  D13 nRF24 SCK
+  D2  CAL button to GND
+  D3  status LED
+  3V3 nRF24 VCC
+  5V  MPU VCC
+
+TRUCK  Arduino Uno
+  D7  nRF24 CE
+  D8  nRF24 CSN
+  D11 nRF24 MOSI
+  D12 nRF24 MISO
+  D13 nRF24 SCK
+  D5  left  BTS7960 RPWM
+  D6  left  BTS7960 LPWM
+  D4  left  BTS7960 EN
+  D3  right BTS7960 RPWM
+  D9  right BTS7960 LPWM
+  D2  right BTS7960 EN
+  D10 E-STOP NC to GND
+  A0  pack divider
+  A1  status LED
+  3V3 nRF24 VCC
+  5V  from 12V→5V buck (not VIN)
+
+Radio: addr KTRK1  ch 76  250 kbps  packet magic 0x4B
