@@ -9,7 +9,7 @@ This is the beefy version of the classic [hand-motion robotic vehicle](https://n
 **Firmware:** [`firmware/glove_tx`](firmware/glove_tx/glove_tx.ino) + [`firmware/truck_rx`](firmware/truck_rx/truck_rx.ino) — v1.0.0  
 **License:** [MIT](LICENSE) — Copyright © 2026 Brandon Stevens ([btstevens1984az](https://github.com/btstevens1984az))
 
-Live mix in the browser (same `left = T+S`, `right = T−S` as the Uno): [**web/index.html**](web/index.html)
+Live mix in the browser (same `left = T+S`, `right = T−S` as the Uno): **[GitHub Pages simulator](https://btstevens1984az.github.io/arduino-kinetic-truck/)** · local [`web/index.html`](web/index.html)
 
 ---
 
