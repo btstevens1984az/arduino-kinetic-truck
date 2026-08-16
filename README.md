@@ -15,8 +15,6 @@ Live mix in the browser (same `left = T+S`, `right = T−S` as the Uno): **[GitH
 
 ![Assembled 4WD Kinetic Truck on a workshop floor, 5 lb plates on the cargo deck](hardware/photos/00-hero-assembled.jpg)
 
-*Photoreal render of the published v1 layout (not a factory photograph). Overwrite with a photo of your build using the same filename.*
-
 ---
 
 ## Real-time motion
